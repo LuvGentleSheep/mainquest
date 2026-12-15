@@ -2,7 +2,7 @@ import os
 import sys
 import subprocess
 import webbrowser
-from PIL import Image
+from PIL import Image, ImageOps
 from datetime import datetime
 from tqdm import tqdm
 import socket
@@ -40,11 +40,12 @@ def compress_images(project_name, target_size=(1800, 1200)):
     with tqdm(total=len(image_files), desc="Compressing images") as pbar:
         for img_name in image_files:
             img_path = os.path.join(gallery_path, img_name)
-            img = Image.open(img_path)
-            img = img.convert("RGB")  # 保证是RGB模式
-            img.thumbnail(target_size)
-            output_path = os.path.join(background_path, img_name)
-            img.save(output_path, "JPEG", quality=70,icc_profile=img.info.get('icc_profile'))
+            with Image.open(img_path) as source:
+                # 先将 EXIF 方向落实到像素，避免保存时丢失方向而使竖图横置。
+                img = ImageOps.exif_transpose(source).convert("RGB")
+                img.thumbnail(target_size)
+                output_path = os.path.join(background_path, img_name)
+                img.save(output_path, "JPEG", quality=70, icc_profile=img.info.get('icc_profile'))
 #           print(f"Compressed {img_name} to {output_path}")
             pbar.update(1)
 

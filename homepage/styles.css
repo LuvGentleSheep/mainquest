@@ -98,7 +98,7 @@ a {
 }
 
 /* ============================================
-   背景轮播
+   随机画廊背景
    ============================================ */
 
 .background-slideshow {
@@ -113,12 +113,15 @@ a {
 
 .background-slideshow img {
     position: absolute;
-    width: 100%;
-    height: 100%;
+    /* 向四周扩展三个模糊半径，避免视口边缘出现透明暗边。 */
+    top: -300px;
+    left: -300px;
+    width: calc(100% + 600px);
+    height: calc(100% + 600px);
     object-fit: cover;
     opacity: 0;
     transition: opacity 2s ease-in-out;
-    filter: brightness(0.3) blur(1px);
+    filter: brightness(0.3) blur(100px);
     user-select: none;
     -webkit-user-drag: none;
     -moz-user-select: none;
@@ -743,6 +746,161 @@ main.content h2::after {
 /* ============================================
    懒加载
    ============================================ */
+
+/* 子页面浮窗：主页留在下层，子页面拥有独立的滚动区域。 */
+.page-preview {
+    --preview-radius: 24px;
+    width: min(1440px, calc(100% - 96px));
+    height: min(1000px, calc(100vh - 80px));
+    height: min(1000px, calc(100dvh - 80px));
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    outline: none;
+    border-radius: 0;
+    background: transparent;
+    color: #fff;
+    overflow: visible;
+    isolation: isolate;
+    overscroll-behavior: contain;
+}
+
+.page-preview[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px;
+    animation: modalFadeIn 0.24s ease-out;
+}
+
+.page-preview.has-intro {
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 25vw, 340px);
+}
+
+.page-preview-pane {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    border-radius: var(--preview-radius);
+    overflow: hidden;
+    /* 在内容窗口上裁切合成层，避免画廊模糊背景漏出亮线。 */
+    clip-path: inset(0 round var(--preview-radius));
+    isolation: isolate;
+    background: #141414;
+    box-shadow: 0 32px 120px rgba(0, 0, 0, 0.6);
+}
+
+.page-preview-intro {
+    min-width: 0;
+    min-height: 0;
+    padding: 28px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--preview-radius);
+    background: #191919;
+    box-shadow: 0 20px 80px rgba(0, 0, 0, 0.35);
+    scrollbar-width: thin;
+    scrollbar-color: #555 transparent;
+}
+
+.page-preview-intro[hidden] { display: none; }
+.page-preview-intro-label { display: block; margin-bottom: 20px; color: #a3a3a3; font-size: 12px; letter-spacing: 0.12em; }
+.page-preview-intro-text { color: #d4d4d4; font-size: 15px; line-height: 1.9; overflow-wrap: anywhere; white-space: pre-wrap; }
+.page-preview-intro-text a { text-decoration: underline; }
+
+.page-preview::backdrop {
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.page-preview-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50%;
+    color: #fff;
+    background: rgba(20, 20, 20, 0.65);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.page-preview-close svg { display: block; flex-shrink: 0; }
+.page-preview-close:hover { background: rgba(50, 50, 50, 0.9); }
+.page-preview-close:focus-visible { outline: 2px solid #aab4ff; outline-offset: 3px; }
+
+.page-preview-body {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    background: #141414;
+}
+
+.page-preview-body iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #141414;
+}
+
+.page-preview-status {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    color: rgba(255, 255, 255, 0.65);
+    background: #141414;
+    pointer-events: none;
+}
+
+.page-preview-status[hidden] { display: none; }
+
+@media (max-width: 768px) {
+    .page-preview {
+        --preview-radius: 18px;
+        width: calc(100% - 24px);
+        height: calc(100vh - 48px);
+        height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+    .page-preview-close { top: 10px; right: 10px; }
+    .page-preview[open] { gap: 12px; }
+    .page-preview.has-intro {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .page-preview-intro {
+        padding: 18px 20px;
+        max-height: clamp(144px, 24vh, 220px);
+        max-height: clamp(144px, 24dvh, 220px);
+    }
+    .page-preview-intro-label { display: block; margin-bottom: 10px; }
+    .page-preview-intro-text { font-size: 14px; line-height: 1.8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-preview[open] { animation: none; }
+}
 
 .lazy {
     display: block;

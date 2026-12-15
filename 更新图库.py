@@ -2,13 +2,14 @@ import os
 import sys
 import subprocess
 import webbrowser
-from PIL import Image
+from PIL import Image, ImageOps
 import re
 import socket
 
 def compress_image(input_path, output_path, target_size=(1800, 1200), quality=70):
     with Image.open(input_path) as img:
-        img = img.convert("RGB")
+        # 缩放前按 EXIF 方向旋转像素，输出不再依赖方向标记。
+        img = ImageOps.exif_transpose(img).convert("RGB")
         img.thumbnail(target_size)
         img.save(output_path, "JPEG", quality=quality)
 

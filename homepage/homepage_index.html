@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kelvin's Blog</title>
-    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./styles.css?v=20261215-preview7">
     <link rel="apple-touch-icon" sizes="180x180" href="/homepage/favicon_io/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/homepage/favicon_io/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/homepage/favicon_io/favicon-16x16.png">
@@ -37,11 +37,7 @@
     });
 </script>
 <body>
-    <div class="background-slideshow" id="background-slideshow">
-<!--    <img class="lazy" data-src="./background/BG1.jpeg" alt="背景图片1" draggable="false">-->
-<!--    <img class="lazy" data-src="./background/BG2.jpeg" alt="背景图片2" draggable="false">-->
-        <img class="lazy" data-src="./background/BG3.jpeg" alt="背景图片3" draggable="false">
-    </div>
+    <div class="background-slideshow" id="background-slideshow" aria-hidden="true"></div>
     <header class="banner">
         <div class="banner-content">
             <h1 onclick="fireConfetti(); changeContent('recent-updates'); return false;">Kelvin's Daily Photography</h1>
@@ -73,11 +69,23 @@
             <li><a href="#" class="bottom-nav-link" onclick="changeContent('about'); return false;" data-section="about">关于</a></li>
         </ul>
     </nav>
-    <div class="modal" id="modal">
-        <div class="modal-content" id="modal-content">
-            <p id="modal-text"></p>
+    <dialog class="page-preview" id="page-preview" aria-labelledby="page-preview-title" tabindex="-1">
+        <span id="page-preview-title" hidden>内容预览</span>
+        <div class="page-preview-pane">
+        <button class="page-preview-close" id="page-preview-close" type="button" aria-label="关闭浮窗，返回主页">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+                <path d="M6 6L18 18M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+        </button>
+        <div class="page-preview-body" id="page-preview-body" aria-busy="false">
+            <p class="page-preview-status" id="page-preview-status" role="status" hidden>正在加载内容…</p>
         </div>
-    </div>
-    <script src="./script.js?v=20250206"></script>
+        </div>
+        <aside class="page-preview-intro" id="page-preview-intro" aria-labelledby="page-preview-intro-label" hidden>
+            <span class="page-preview-intro-label" id="page-preview-intro-label">介绍</span>
+            <div class="page-preview-intro-text" id="page-preview-intro-text"></div>
+        </aside>
+    </dialog>
+    <script src="./script.js?v=20261215-preview7"></script>
 </body>
 </html>

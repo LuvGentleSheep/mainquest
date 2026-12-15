@@ -187,65 +187,124 @@ function changeContent(section, isInitialLoad = false) {
     }
 }
 
+// 用 iframe 保留子页面自己的相对路径、样式和脚本，不改动生成文件。
+function openPagePreview(link, title = '内容预览', description = '') {
+    const url = new URL(link, document.baseURI);
+    if (url.origin !== window.location.origin) return;
+
+    const dialog = document.getElementById('page-preview');
+    const body = document.getElementById('page-preview-body');
+    const status = document.getElementById('page-preview-status');
+    const heading = document.getElementById('page-preview-title');
+    body.querySelector('iframe')?.remove();
+    heading.textContent = title?.trim() || '内容预览';
+    const intro = document.getElementById('page-preview-intro');
+    const introText = document.getElementById('page-preview-intro-text');
+    introText.innerHTML = description;
+    intro.scrollTop = 0;
+    const hasDescription = Boolean(introText.textContent.trim());
+    intro.hidden = !hasDescription;
+    dialog.classList.toggle('has-intro', hasDescription);
+    status.hidden = false;
+    body.setAttribute('aria-busy', 'true');
+
+    const frame = document.createElement('iframe');
+    frame.title = heading.textContent;
+    frame.addEventListener('load', () => {
+        status.hidden = true;
+        body.setAttribute('aria-busy', 'false');
+        try {
+            const child = frame.contentDocument;
+            if (!child) return;
+            if (child.title) {
+                heading.textContent = child.title;
+                frame.title = child.title;
+            }
+            child.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && !event.defaultPrevented) {
+                    // 照片大图等内层浮窗优先处理 Escape。
+                    const innerModal = Array.from(child.querySelectorAll('.modal, dialog[open], [role="dialog"]'))
+                        .some(element => element.getClientRects().length > 0 &&
+                            frame.contentWindow.getComputedStyle(element).visibility !== 'hidden');
+                    event.preventDefault();
+                    if (!innerModal) dialog.close();
+                }
+            }, true);
+            // 子页面中的站内链接继续在浮窗中浏览；返回主页则直接关闭。
+            child.addEventListener('click', event => {
+                const anchor = event.target.closest('a[href]');
+                if (!anchor || anchor.hasAttribute('download') || event.defaultPrevented) return;
+                const destination = new URL(anchor.href);
+                if (destination.origin !== location.origin || !destination.pathname.endsWith('.html')) return;
+                const homepage = new URL('./homepage_index.html', document.baseURI);
+                if (destination.pathname === homepage.pathname || destination.pathname === '/index.html') {
+                    event.preventDefault();
+                    dialog.close();
+                } else if (anchor.target && anchor.target !== '_self') {
+                    event.preventDefault();
+                    frame.src = destination.href;
+                }
+            });
+        } catch (error) {
+            // 外部链接可能跨域，浮窗关闭按钮仍可使用。
+        }
+    });
+    frame.src = url.href;
+    body.appendChild(frame);
+    if (!dialog.open) dialog.showModal();
+    dialog.focus({ preventScroll: true });
+}
+
+function initPagePreview() {
+    const dialog = document.getElementById('page-preview');
+    document.getElementById('page-preview-close').addEventListener('click', () => dialog.close());
+    // 在遮罩上按下并松开才关闭，避免从浮窗内部拖动到外侧时误关。
+    let pressedOutside = false;
+    const isOutside = event => {
+        const bounds = dialog.getBoundingClientRect();
+        return event.target === dialog || event.clientX < bounds.left || event.clientX > bounds.right ||
+            event.clientY < bounds.top || event.clientY > bounds.bottom;
+    };
+    dialog.addEventListener('pointerdown', event => { pressedOutside = isOutside(event); });
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog && pressedOutside && isOutside(event)) dialog.close();
+        pressedOutside = false;
+    });
+    dialog.addEventListener('close', () => {
+        // 只卸载浮窗内容，主页 DOM 和滚动容器保持原状。
+        document.querySelector('#page-preview-body iframe')?.remove();
+        document.getElementById('page-preview-status').hidden = true;
+        document.getElementById('page-preview-body').setAttribute('aria-busy', 'false');
+        document.getElementById('page-preview-intro-text').replaceChildren();
+    });
+
+    // 捕获现有及后续由维护工具生成的站内页面链接。
+    document.getElementById('content').addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0) return;
+        const card = event.target.closest('.update-item, .gallery-item, .journal-entry');
+        const anchor = event.target.closest('a[href]');
+        if (anchor?.hasAttribute('download')) return;
+        const link = card?.getAttribute('data-link') || card?.querySelector('.update-image a[href], a[href]')?.href || anchor?.href;
+        if (!link) return;
+        const url = new URL(link, document.baseURI);
+        if (url.origin !== location.origin || !url.pathname.endsWith('.html')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const description = card?.querySelector('.update-main p, :scope > p')?.innerHTML || '';
+        openPagePreview(url.href, card?.querySelector('.update-title')?.textContent || anchor?.textContent, description);
+    }, true);
+}
+
 function initContent() {
     // 初始化动态内容的事件监听器
-
-    // 画廊图片统一新标签页打开
-    document.querySelectorAll('.gallery-item .update-image').forEach(image => {
-        image.addEventListener('click', function(event) {
-            event.preventDefault();
-            event.stopPropagation();
-            const galleryItem = this.closest('.gallery-item');
-            const link = galleryItem ? galleryItem.getAttribute('data-link') : null;
-            if (link) {
-                window.open(link, '_blank', 'noopener');
-            }
-        });
-    });
-
-    // 处理 update-main 点击事件
-    document.querySelectorAll('.update-main').forEach(item => {
-        item.addEventListener('click', function(event) {
-            event.stopPropagation(); // 阻止事件冒泡
-            const modal = document.getElementById('modal');
-            const modalText = document.getElementById('modal-text');
-            modalText.innerHTML = this.querySelector('p').innerHTML; // 使用 innerHTML 保留回车符
-            modal.style.display = 'block';
-        });
-    });
-    
-    // 处理 gallery-item 标题点击事件
-    document.querySelectorAll('.gallery-item .update-title').forEach(item => {
-        item.addEventListener('click', function(event) {
-            event.preventDefault(); // 阻止默认事件
-            event.stopPropagation(); // 阻止事件冒泡
-            const modal = document.getElementById('modal');
-            const modalText = document.getElementById('modal-text');
-            const galleryItem = this.closest('.gallery-item'); // 找到最近的 .gallery-item 元素
-            const pText = galleryItem.querySelector('p').innerHTML; // 获取 .gallery-item 内 p 标签的文本内容
-            modalText.textContent = pText; // 显示 p 标签的内容在模态窗口中
-            modal.style.display = 'block';
-        });
-    });
 
     // 更新 update-item 的标题和添加点击事件
     document.querySelectorAll('.update-item').forEach((item, index) => {
         const titleText = item.querySelector('.update-title').textContent;
         const imageTitle = item.querySelector('.image-title');
-        const mainContent = item.querySelector('.update-main p').innerHTML;
         
         // 更新 image-title 的文本
         imageTitle.textContent = titleText; 
-        
-        // 添加点击事件监听
-        imageTitle.addEventListener('click', function(event) {
-            event.preventDefault(); // 阻止默认链接跳转
-            event.stopPropagation(); // 阻止事件冒泡
-            const modal = document.getElementById('modal');
-            const modalText = document.getElementById('modal-text');
-            modalText.innerHTML = mainContent; // 在模态视图中显示 main 内容
-            modal.style.display = 'block';
-        });
         
         // 添加逐个浮现动画
         setTimeout(() => {
@@ -255,30 +314,6 @@ function initContent() {
         }, 100 + index * 100); // 每个元素延迟 100ms
     });
 
-    // 处理 clickable 元素的点击事件
-    document.querySelectorAll('.clickable').forEach(item => {
-        item.addEventListener('click', function(event) {
-            const link = this.getAttribute('data-link');
-            if (link) {
-                // 保存当前页面的滚动位置（进入子页面时）
-                const contentWrapper = document.querySelector('.content-wrapper');
-                if (contentWrapper && currentSection) {
-                    scrollPositions.set(currentSection, contentWrapper.scrollTop);
-                    // 使用 sessionStorage 持久化，以便从子页面返回时恢复
-                    sessionStorage.setItem(`scroll_${currentSection}`, contentWrapper.scrollTop.toString());
-                }
-                window.open(link, '_blank', 'noopener');
-            } else {
-                // 如果没有 data-link 属性，则不进行重定向
-                event.preventDefault();
-                const modal = document.getElementById('modal');
-                const modalText = document.getElementById('modal-text');
-                modalText.innerHTML = this.querySelector('p').innerHTML; // 使用 innerHTML 保留回车符
-                modal.style.display = 'block';
-            }
-        });
-    });
-    
     // 为画廊项目添加逐个浮现动画
     document.querySelectorAll('.gallery-item').forEach((item, index) => {
         setTimeout(() => {
@@ -347,12 +382,8 @@ function initContent() {
 }
 
 document.addEventListener("DOMContentLoaded", function() {
-    setTimeout(startSlideshow, 500);
-    
-    // 模态窗口点击事件，点击关闭模态窗口
-    document.getElementById('modal').addEventListener('click', function() {
-        this.style.display = 'none';
-    });
+    initRandomBackground();
+    initPagePreview();
     
     // 检测是否从子页面返回（使用 pageshow 事件）
     window.addEventListener('pageshow', function(event) {
@@ -436,16 +467,44 @@ document.addEventListener("DOMContentLoaded", function() {
     
 });
 
-function startSlideshow() {
-    let currentIndex = 0;
-    const slides = document.querySelectorAll('.background-slideshow img');
-    const totalSlides = slides.length;
-    
-    slides[currentIndex].classList.add('active');
-    
-    setInterval(() => {
-        slides[currentIndex].classList.remove('active');
-        currentIndex = (currentIndex + 1) % totalSlides;
-        slides[currentIndex].classList.add('active');
-    }, 12000); // 切换间隔时间为12秒，其中2秒用于渐变，10秒显示图片
+async function initRandomBackground() {
+    const container = document.getElementById('background-slideshow');
+    if (!container) return;
+
+    try {
+        const galleryUrl = new URL('./gallery.html', document.baseURI);
+        const response = await fetch(galleryUrl, { cache: 'no-store' });
+        if (!response.ok) {
+            throw new Error(`加载画廊背景失败（${response.status}）`);
+        }
+
+        const gallery = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const sources = [...new Set(
+            Array.from(gallery.querySelectorAll('.gallery-item .update-image img'))
+                .map(image => image.getAttribute('data-src') || image.getAttribute('src'))
+                .filter(Boolean)
+                .map(source => new URL(source, galleryUrl).href)
+        )];
+
+        // 每次打开随机选一张；图片失效时从剩余缩略图中重试。
+        while (sources.length > 0) {
+            const [source] = sources.splice(Math.floor(Math.random() * sources.length), 1);
+            const image = new Image();
+            image.alt = '';
+            image.draggable = false;
+            const loaded = await new Promise(resolve => {
+                image.onload = () => resolve(true);
+                image.onerror = () => resolve(false);
+                image.src = source;
+            });
+            if (!loaded) continue;
+
+            image.classList.add('active');
+            container.replaceChildren(image);
+            return;
+        }
+        throw new Error('画廊中没有可用的背景缩略图');
+    } catch (error) {
+        console.error('随机背景加载失败：', error);
+    }
 }
