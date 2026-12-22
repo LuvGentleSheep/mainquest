@@ -687,7 +687,15 @@ def update_homepage_and_gallery(project_name, title, content, image_name):
     local_tz = datetime.now().astimezone().tzinfo
     current_time = datetime.now().astimezone().strftime(f"%Y-%m-%d %H:%M:%S")
     
-    # 生成 homepage_index.html 更新内容
+    # 最近和画廊共用卡片信息
+    card_info = f"""        <div class="update-content">
+            <div class="update-title">{title}</div>
+            <div class="update-main clickable">
+                <p>{content}</p>
+            </div>
+            <div class="update-time">{current_time}</div>
+        </div>"""
+
     homepage_update = f"""
     <div class="update-item">
         <div class="update-image">
@@ -696,13 +704,7 @@ def update_homepage_and_gallery(project_name, title, content, image_name):
                 <div class="image-title"></div>
             </a>
         </div>
-        <div class="update-content">
-            <div class="update-title">{title}</div>
-            <div class="update-main clickable">
-                <p>{content}</p>
-            </div>
-            <div class="update-time">{current_time}</div>
-        </div>
+{card_info}
     </div>
     """
     
@@ -714,10 +716,7 @@ def update_homepage_and_gallery(project_name, title, content, image_name):
                 <img class="lazy" data-src="../project/{project_name}/public/background/{safe_image_name}" loading="lazy" src="../project/{project_name}/public/background/{safe_image_name}" alt="{title}">
             </div>
         </a>
-        <div class="update-content">
-            <div class="update-title">{title}</div>
-        </div>
-        <p>{content}</p>
+{card_info}
     </div>
     """
     
